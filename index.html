@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>WWII Tactics – Cinematic Campaign</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #020617;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #f5f5f5;
+    }
+    #gameCanvas {
+      display: block;
+      background: radial-gradient(circle at 20% 20%, #111827 0, #020617 60%);
+    }
+
+    #overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.75);
+      z-index: 10;
+    }
+    #menuBox {
+      background: #020617;
+      padding: 24px 28px;
+      border-radius: 14px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.8);
+      min-width: 320px;
+      max-width: 420px;
+      text-align: center;
+      border: 1px solid rgba(148,163,184,0.4);
+    }
+    #title {
+      font-size: 26px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    #subtitle {
+      font-size: 13px;
+      opacity: 0.7;
+      margin-bottom: 18px;
+    }
+    .menu-btn {
+      width: 100%;
+      padding: 10px 14px;
+      margin: 6px 0;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      color: #f9fafb;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+    }
+    .menu-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(37,99,235,0.55);
+      background: linear-gradient(135deg, #60a5fa, #2563eb);
+    }
+    .menu-btn.secondary {
+      background: #111827;
+      color: #e5e7eb;
+      box-shadow: none;
+    }
+    .menu-btn.secondary:hover {
+      background: #1f2937;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.6);
+    }
+    #campaignList {
+      margin-top: 10px;
+      max-height: 220px;
+      overflow-y: auto;
+      text-align: left;
+      display: none;
+    }
+    .mission-btn {
+      width: 100%;
+      padding: 6px 10px;
+      margin: 3px 0;
+      border-radius: 8px;
+      border: 1px solid rgba(31,41,55,0.9);
+      background: radial-gradient(circle at 0 0, #111827 0, #020617 70%);
+      color: #e5e7eb;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: background 0.1s ease, transform 0.06s ease, box-shadow 0.1s ease;
+    }
+    .mission-btn span {
+      opacity: 0.8;
+    }
+    .mission-btn:hover {
+      background: radial-gradient(circle at 0 0, #1f2937 0, #020617 70%);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 18px rgba(0,0,0,0.7);
+    }
+    .mission-btn.locked {
+      opacity: 0.35;
+      cursor: default;
+      box-shadow: none;
+    }
+    .mission-btn.locked:hover {
+      background: radial-gradient(circle at 0 0, #111827 0, #020617 70%);
+      transform: none;
+    }
+    #menuHint {
+      margin-top: 10px;
+      font-size: 11px;
+      opacity: 0.7;
+    }
+
+    #hudBar {
+      position: fixed;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #e5e7eb;
+      pointer-events: none;
+    }
+    #hudLeft, #hudRight {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .hud-pill {
+      background: rgba(15,23,42,0.9);
+      padding: 6px 10px;
+      border-radius: 999px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.7);
+      border: 1px solid rgba(30,64,175,0.6);
+    }
+    #healthBarOuter {
+      width: 160px;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(15,23,42,0.9);
+      overflow: hidden;
+      box-shadow: inset 0 0 0 1px rgba(148,163,184,0.4);
+      display: inline-block;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    #healthBarInner {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22c55e, #16a34a);
+      transition: width 0.12s ease, background 0.12s ease;
+    }
+
+    #minimap {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      width: 150px;
+      height: 150px;
+      border-radius: 18px;
+      background: radial-gradient(circle at 30% 20%, #020617 0, #020617 70%);
+      box-shadow: 0 16px 40px rgba(0,0,0,0.8);
+      border: 1px solid rgba(148,163,184,0.5);
+      pointer-events: none;
+    }
+
+    #missionText {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(15,23,42,0.95);
+      font-size: 13px;
+      color: #e5e7eb;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.7);
+      opacity: 0;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      pointer-events: none;
+      max-width: 420px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border: 1px solid rgba(59,130,246,0.6);
+    }
+    #missionText.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #introBox {
+      position: fixed;
+      bottom: 20%;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: 520px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: rgba(15,23,42,0.96);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.85);
+      font-size: 14px;
+      line-height: 1.4;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+      border: 1px solid rgba(148,163,184,0.5);
+    }
+    #introBox.show {
+      opacity: 1;
+    }
+
+    #damageFlash {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 50%, rgba(248,113,113,0.0) 0, rgba(248,113,113,0.35) 60%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+      z-index: 5;
+    }
+
+    #centerMessage {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.95);
+      padding: 14px 20px;
+      border-radius: 14px;
+      background: rgba(15,23,42,0.98);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.9);
+      font-size: 20px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      border: 1px solid rgba(59,130,246,0.7);
+    }
+    #centerMessage.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    #vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0, rgba(0,0,0,0.55) 80%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.02), rgba(255,255,255,0.02) 1px, rgba(0,0,0,0.02) 1px, rgba(0,0,0,0.02) 2px);
+      mix-blend-mode: multiply;
+      opacity: 0.7;
+      z-index: 3;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="gameCanvas"></canvas>
+  <canvas id="minimap"></canvas>
+
+  <div id="overlay">
+    <div id="menuBox">
+      <div id="title">WWII Tactics – Heavy Campaign</div>
+      <div id="subtitle">WASD move • Mouse aim • Left click fire • Right click grenade • 1–6 switch weapons</div>
+
+      <button id="btnCampaign" class="menu-btn">Campaign</button>
+      <button id="btnReset" class="menu-btn secondary">Reset Progress</button>
+
+      <div id="campaignList"></div>
+      <div id="menuHint">Click a mission to start. Press Esc in‑game to return here.</div>
+    </div>
+  </div>
+
+  <div id="hudBar">
+    <div id="hudLeft">
+      <div class="hud-pill">
+        HP
+        <div id="healthBarOuter">
+          <div id="healthBarInner"></div>
+        </div>
+      </div>
+      <div class="hud-pill" id="ammoHud">Weapon: Rifle • Ammo: 8 / 8</div>
+      <div class="hud-pill" id="grenadeHud">Grenades: 3</div>
+    </div>
+    <div id="hudRight">
+      <div class="hud-pill" id="missionHud">Mission 1 / 10</div>
+      <div class="hud-pill" id="enemyHud">Enemies: 0</div>
+    </div>
+  </div>
+
+  <div id="missionText"></div>
+  <div id="introBox"></div>
+  <div id="damageFlash"></div>
+  <div id="centerMessage"></div>
+  <div id="vignette"></div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+  const minimap = document.getElementById("minimap");
+  const mmCtx = minimap.getContext("2d");
+
+  const overlay = document.getElementById("overlay");
+  const btnCampaign = document.getElementById("btnCampaign");
+  const btnReset = document.getElementById("btnReset");
+  const campaignList = document.getElementById("campaignList");
+
+  const healthBarInner = document.getElementById("healthBarInner");
+  const ammoHud = document.getElementById("ammoHud");
+  const grenadeHud = document.getElementById("grenadeHud");
+  const missionHud = document.getElementById("missionHud");
+  const enemyHud = document.getElementById("enemyHud");
+
+  const missionText = document.getElementById("missionText");
+  const introBox = document.getElementById("introBox");
+  const damageFlash = document.getElementById("damageFlash");
+  const centerMessage = document.getElementById("centerMessage");
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    minimap.width = 150;
+    minimap.height = 150;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const keys = {};
+  const mouse = { x: 0, y: 0, down: false, rightDown: false };
+
+  window.addEventListener("keydown", e => {
+    keys[e.code] = true;
+    if (e.code === "Escape") {
+      overlay.style.display = "flex";
+      campaignList.style.display = "block";
+      showCenterMessage("");
+    }
+  });
+  window.addEventListener("keyup", e => keys[e.code] = false);
+
+  canvas.addEventListener("mousemove", e => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+  });
+  canvas.addEventListener("mousedown", e => {
+    if (e.button === 0) mouse.down = true;
+    if (e.button === 2) mouse.rightDown = true;
+  });
+  canvas.addEventListener("mouseup", e => {
+    if (e.button === 0) mouse.down = false;
+    if (e.button === 2) mouse.rightDown = false;
+  });
+  canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+  const WORLD_SIZE = 2200;
+  const PLAYER_SPEED = 3.6;
+  const BULLET_SPEED = 11;
+  const ENEMY_BULLET_SPEED = 7;
+  const GRENADE_RADIUS = 120;
+
+  const weapons = [
+    { name: "Rifle",         maxAmmo: 8,  damage: 3,   fireDelay: 220, unlockedAt: 0 },
+    { name: "SMG",           maxAmmo: 24, damage: 1.2, fireDelay: 90,  unlockedAt: 2 },
+    { name: "Shotgun",       maxAmmo: 6,  damage: 1.5, pellets: 6, spread: 0.25, fireDelay: 420, unlockedAt: 4 },
+    { name: "Marksman",      maxAmmo: 5,  damage: 5,   fireDelay: 600, unlockedAt: 6 },
+    { name: "LMG",           maxAmmo: 60, damage: 1.8, fireDelay: 140, unlockedAt: 8 },
+    { name: "Assault Rifle", maxAmmo: 30, damage: 2.2, fireDelay: 110, unlockedAt: 10 }
+  ];
+  let currentWeaponIndex = 0;
+  let unlockedWeapons = 1;
+
+  const player = {
+    x: WORLD_SIZE / 2,
+    y: WORLD_SIZE / 2,
+    angle: 0,
+    hp: 100,
+    grenades: 3,
+    ammo: weapons.map(w => w.maxAmmo),
+    lastShot: 0,
+    muzzleFlashTimer: 0,
+    bobPhase: 0,
+    recoilOffset: 0
+  };
+
+  let bullets = [];
+  let grenades = [];
+  let enemies = [];
+  let props = [];
+  let terrainPatches = [];
+  let supplyCrates = [];
+  let objectiveZone = null;
+  let currentMission = 0;
+  let gameRunning = false;
+  let lastTime = performance.now();
+
+  const PROGRESS_KEY = "ww2_tactics_progress";
+  let unlockedMissions = 1;
+
+  const missions = [
+    { name: "Beach Patrol",     intro: "Push inland and clear the patrols near the shoreline.", type: "eliminate", enemyCount: 8,  color: "#0b1220" },
+    { name: "Village Edge",     intro: "Enemy squads are probing the village outskirts. Eliminate them.",        type: "eliminate", enemyCount: 12, color: "#111827" },
+    { name: "Forest Sweep",     intro: "Sweep the forest and neutralize scattered patrols.",                     type: "eliminate", enemyCount: 16, color: "#020617" },
+    { name: "Supply Raid",      intro: "Reach the marked depot zone to disrupt enemy supplies.",                 type: "reach",     enemyCount: 10, color: "#111827" },
+    { name: "Night Outpost",    intro: "Slip through the dark and reach the extraction zone.",                   type: "reach",     enemyCount: 14, color: "#020617" },
+    { name: "Bridge Skirmish",  intro: "Hold the bridge approaches by eliminating enemy squads.",                type: "eliminate", enemyCount: 18, color: "#020617" },
+    { name: "Town Square",      intro: "Fight through the streets and clear the square.",                        type: "eliminate", enemyCount: 20, color: "#111827" },
+    { name: "Factory Yard",     intro: "Reach the factory yard checkpoint.",                                     type: "reach",     enemyCount: 16, color: "#020617" },
+    { name: "Outskirts Siege",  intro: "Enemy forces mass on the outskirts. Thin them out.",                     type: "eliminate", enemyCount: 22, color: "#020617" },
+    { name: "Final Stronghold", intro: "Penetrate the stronghold perimeter and reach the inner zone.",           type: "reach",     enemyCount: 24, color: "#020617" }
+  ];
+
+  function saveProgress() {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify({ unlocked: unlockedMissions }));
+  }
+  function loadProgress() {
+    try {
+      const data = JSON.parse(localStorage.getItem(PROGRESS_KEY));
+      if (data && data.unlocked) unlockedMissions = data.unlocked;
+    } catch {}
+  }
+
+  function buildCampaignList() {
+    campaignList.innerHTML = "";
+    missions.forEach((m, i) => {
+      const btn = document.createElement("button");
+      btn.className = "mission-btn";
+      if (i + 1 > unlockedMissions) btn.classList.add("locked");
+
+      const left = document.createElement("div");
+      left.textContent = (i + 1) + ". " + m.name;
+      const right = document.createElement("span");
+      right.textContent = i + 1 > unlockedMissions ? "Locked" : "Start";
+
+      btn.appendChild(left);
+      btn.appendChild(right);
+
+      if (i + 1 <= unlockedMissions) {
+        btn.addEventListener("click", () => {
+          currentMission = i;
+          overlay.style.display = "none";
+          startMission(i);
+        });
+      }
+
+      campaignList.appendChild(btn);
+    });
+  }
+
+  btnCampaign.addEventListener("click", () => {
+    campaignList.style.display = "block";
+    buildCampaignList();
+  });
+
+  btnReset.addEventListener("click", () => {
+    unlockedMissions = 1;
+    unlockedWeapons = 1;
+    saveProgress();
+    buildCampaignList();
+    alert("Progress reset.");
+  });
+
+  function resetWorldForMission(index) {
+    bullets = [];
+    grenades = [];
+    enemies = [];
+    props = [];
+    terrainPatches = [];
+    supplyCrates = [];
+    objectiveZone = null;
+
+    const m = missions[index];
+
+    player.x = WORLD_SIZE / 2;
+    player.y = WORLD_SIZE / 2;
+    player.hp = 100;
+    player.grenades = 3;
+    player.ammo = weapons.map(w => w.maxAmmo);
+    currentWeaponIndex = 0;
+    player.muzzleFlashTimer = 0;
+    player.recoilOffset = 0;
+
+    for (let i = 0; i < 80; i++) {
+      const x = Math.random() * WORLD_SIZE;
+      const y = Math.random() * WORLD_SIZE;
+      const r = 80 + Math.random() * 160;
+      const typeRand = Math.random();
+      let type = "grass";
+      if (typeRand < 0.2) type = "dirt";
+      else if (typeRand < 0.3) type = "sand";
+      terrainPatches.push({ x, y, r, type });
+    }
+
+    for (let i = 0; i < 20; i++) {
+      const w = 120 + Math.random() * 120;
+      const h = 60 + Math.random() * 80;
+      const x = 200 + Math.random() * (WORLD_SIZE - 400);
+      const y = 200 + Math.random() * (WORLD_SIZE - 400);
+      const typeRand = Math.random();
+      let type = "building";
+      if (typeRand < 0.3) type = "wall";
+      else if (typeRand < 0.5) type = "sandbags";
+      else if (typeRand < 0.7) type = "crates";
+      props.push({ x, y, w, h, type });
+    }
+
+    for (let i = 0; i < 40; i++) {
+      const x = 150 + Math.random() * (WORLD_SIZE - 300);
+      const y = 150 + Math.random() * (WORLD_SIZE - 300);
+      props.push({ x, y, w: 0, h: 0, type: "tree" });
+    }
+
+    if (m.type === "reach") {
+      const size = 160;
+      const x = 200 + Math.random() * (WORLD_SIZE - 400);
+      const y = 200 + Math.random() * (WORLD_SIZE - 400);
+      objectiveZone = { x, y, w: size, h: size, type: "reach", pulse: 0 };
+    }
+
+    for (let i = 0; i < m.enemyCount; i++) {
+      const x = 200 + Math.random() * (WORLD_SIZE - 400);
+      const y = 200 + Math.random() * (WORLD_SIZE - 400);
+      enemies.push({
+        x, y,
+        hp: 5,
+        speed: 1.6 + Math.random() * 0.6,
+        fireCooldown: 1000 + Math.random() * 800,
+        lastShot: 0,
+        hitFlash: 0
+      });
+    }
+
+    // Supply crates
+    for (let i = 0; i < 3; i++) {
+      const x = 200 + Math.random() * (WORLD_SIZE - 400);
+      const y = 200 + Math.random() * (WORLD_SIZE - 400);
+      const typeRand = Math.random();
+      let type = "ammo";
+      if (typeRand < 0.33) type = "ammo";
+      else if (typeRand < 0.66) type = "grenades";
+      else type = "weapon";
+      supplyCrates.push({
+        x, y,
+        taken: false,
+        type,
+        pulse: 0
+      });
+    }
+
+    missionHud.textContent = `Mission ${index + 1} / ${missions.length}`;
+    enemyHud.textContent = `Enemies: ${enemies.length}`;
+    updateHUD();
+    updateHealthBar();
+  }
+
+  function startMission(index) {
+    resetWorldForMission(index);
+    gameRunning = true;
+    showMissionBanner(missions[index].name);
+    showIntroText(missions[index].intro);
+  }
+
+  function showMissionBanner(text) {
+    missionText.textContent = text;
+    missionText.classList.add("show");
+    setTimeout(() => missionText.classList.remove("show"), 3000);
+  }
+
+  function showIntroText(text) {
+    introBox.textContent = text;
+    introBox.classList.add("show");
+    setTimeout(() => introBox.classList.remove("show"), 4500);
+  }
+
+  function showCenterMessage(text) {
+    if (!text) {
+      centerMessage.classList.remove("show");
+      return;
+    }
+    centerMessage.textContent = text;
+    centerMessage.classList.add("show");
+    setTimeout(() => centerMessage.classList.remove("show"), 2500);
+  }
+
+  function updateHUD() {
+    const w = weapons[currentWeaponIndex];
+    let weaponName = w.name;
+    if (currentWeaponIndex >= unlockedWeapons) {
+      weaponName += " (Locked)";
+    }
+    ammoHud.textContent = `Weapon: ${weaponName} • Ammo: ${player.ammo[currentWeaponIndex]} / ${w.maxAmmo}`;
+    grenadeHud.textContent = `Grenades: ${player.grenades}`;
+    enemyHud.textContent = `Enemies: ${enemies.length}`;
+  }
+
+  function updateHealthBar() {
+    const ratio = Math.max(0, Math.min(1, player.hp / 100));
+    healthBarInner.style.width = (ratio * 100) + "%";
+    if (ratio > 0.6) {
+      healthBarInner.style.background = "linear-gradient(90deg,#22c55e,#16a34a)";
+    } else if (ratio > 0.3) {
+      healthBarInner.style.background = "linear-gradient(90deg,#facc15,#eab308)";
+    } else {
+      healthBarInner.style.background = "linear-gradient(90deg,#f97316,#ef4444)";
+    }
+  }
+
+  function playerTakeDamage(amount) {
+    player.hp -= amount;
+    if (player.hp < 0) player.hp = 0;
+    updateHealthBar();
+    damageFlash.style.opacity = "1";
+    setTimeout(() => damageFlash.style.opacity = "0", 120);
+
+    if (player.hp <= 0) {
+      gameRunning = false;
+      showCenterMessage("You were overrun");
+      setTimeout(() => {
+        overlay.style.display = "flex";
+        campaignList.style.display = "block";
+      }, 1200);
+    }
+  }
+
+  function fireWeapon() {
+    const now = performance.now();
+    const w = weapons[currentWeaponIndex];
+    if (currentWeaponIndex >= unlockedWeapons) return;
+    if (now - player.lastShot < w.fireDelay) return;
+    if (player.ammo[currentWeaponIndex] <= 0) return;
+
+    player.lastShot = now;
+    player.ammo[currentWeaponIndex]--;
+    updateHUD();
+
+    const angle = player.angle;
+    player.muzzleFlashTimer = 80;
+    player.recoilOffset = 4;
+
+    if (w.pellets) {
+      for (let i = 0; i < w.pellets; i++) {
+        const spread = (Math.random() - 0.5) * w.spread;
+        const a = angle + spread;
+        bullets.push({
+          x: player.x,
+          y: player.y,
+          dx: Math.cos(a) * BULLET_SPEED,
+          dy: Math.sin(a) * BULLET_SPEED,
+          damage: w.damage,
+          from: "player",
+          life: 0
+        });
+      }
+    } else {
+      bullets.push({
+        x: player.x,
+        y: player.y,
+        dx: Math.cos(angle) * BULLET_SPEED,
+        dy: Math.sin(angle) * BULLET_SPEED,
+        damage: w.damage,
+        from: "player",
+        life: 0
+      });
+    }
+  }
+
+  function throwGrenade() {
+    if (player.grenades <= 0) return;
+    player.grenades--;
+    updateHUD();
+
+    const angle = player.angle;
+    const speed = 6;
+    grenades.push({
+      x: player.x,
+      y: player.y,
+      dx: Math.cos(angle) * speed,
+      dy: Math.sin(angle) * speed,
+      timer: 900,
+      exploded: false,
+      explosionTime: 0
+    });
+  }
+
+  function explodeGrenade(g) {
+    const radius = GRENADE_RADIUS;
+    enemies.forEach(e => {
+      const dx = e.x - g.x;
+      const dy = e.y - g.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < radius) {
+        e.hp -= 6;
+        e.hitFlash = 120;
+      }
+    });
+    enemies = enemies.filter(e => e.hp > 0);
+    enemyHud.textContent = `Enemies: ${enemies.length}`;
+  }
+
+  function update(dt) {
+    if (!gameRunning) return;
+
+    let vx = 0, vy = 0;
+    if (keys["KeyW"]) vy -= 1;
+    if (keys["KeyS"]) vy += 1;
+    if (keys["KeyA"]) vx -= 1;
+    if (keys["KeyD"]) vx += 1;
+    const len = Math.hypot(vx, vy);
+    if (len > 0) {
+      vx /= len;
+      vy /= len;
+      player.x += vx * PLAYER_SPEED * dt * 60;
+      player.y += vy * PLAYER_SPEED * dt * 60;
+      player.bobPhase += dt * 10;
+    }
+
+    player.x = Math.max(0, Math.min(WORLD_SIZE, player.x));
+    player.y = Math.max(0, Math.min(WORLD_SIZE, player.y));
+
+    const camX = canvas.width / 2;
+    const camY = canvas.height / 2;
+    const dxAim = mouse.x - camX;
+    const dyAim = mouse.y - camY;
+    player.angle = Math.atan2(dyAim, dxAim);
+
+    if (mouse.down) fireWeapon();
+    if (mouse.rightDown) {
+      throwGrenade();
+      mouse.rightDown = false;
+    }
+
+    if (player.muzzleFlashTimer > 0) {
+      player.muzzleFlashTimer -= dt * 1000;
+      if (player.muzzleFlashTimer < 0) player.muzzleFlashTimer = 0;
+    }
+    if (player.recoilOffset > 0) {
+      player.recoilOffset -= dt * 20;
+      if (player.recoilOffset < 0) player.recoilOffset = 0;
+    }
+
+    bullets.forEach(b => {
+      b.x += b.dx * dt * 60;
+      b.y += b.dy * dt * 60;
+      b.life += dt * 1000;
+    });
+    bullets = bullets.filter(b => b.x >= 0 && b.x <= WORLD_SIZE && b.y >= 0 && b.y <= WORLD_SIZE && b.life < 800);
+
+    grenades.forEach(g => {
+      if (!g.exploded) {
+        g.x += g.dx * dt * 60;
+        g.y += g.dy * dt * 60;
+        g.timer -= dt * 1000;
+        if (g.timer <= 0) {
+          g.exploded = true;
+          g.explosionTime = 0;
+          explodeGrenade(g);
+        }
+      } else {
+        g.explosionTime += dt * 1000;
+      }
+    });
+    grenades = grenades.filter(g => !g.exploded || g.explosionTime < 400);
+
+    const now = performance.now();
+    enemies.forEach(e => {
+      const dx = player.x - e.x;
+      const dy = player.y - e.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 80) {
+        const ex = dx / dist;
+        const ey = dy / dist;
+        e.x += ex * e.speed * dt * 60;
+        e.y += ey * e.speed * dt * 60;
+      }
+
+      if (dist < 420 && now - e.lastShot > e.fireCooldown) {
+        e.lastShot = now;
+        const a = Math.atan2(dy, dx);
+        bullets.push({
+          x: e.x,
+          y: e.y,
+          dx: Math.cos(a) * ENEMY_BULLET_SPEED,
+          dy: Math.sin(a) * ENEMY_BULLET_SPEED,
+          damage: 8,
+          from: "enemy",
+          life: 0
+        });
+      }
+
+      if (e.hitFlash > 0) {
+        e.hitFlash -= dt * 1000;
+        if (e.hitFlash < 0) e.hitFlash = 0;
+      }
+    });
+
+    bullets.forEach(b => {
+      if (b.from === "player") {
+        enemies.forEach(e => {
+          const dx = e.x - b.x;
+          const dy = e.y - b.y;
+          if (Math.hypot(dx, dy) < 16) {
+            e.hp -= b.damage;
+            e.hitFlash = 120;
+            b.hit = true;
+          }
+        });
+      } else if (b.from === "enemy") {
+        const dx = player.x - b.x;
+        const dy = player.y - b.y;
+        if (Math.hypot(dx, dy) < 16) {
+          playerTakeDamage(b.damage);
+          b.hit = true;
+        }
+      }
+    });
+    bullets = bullets.filter(b => !b.hit);
+    enemies = enemies.filter(e => e.hp > 0);
+    enemyHud.textContent = `Enemies: ${enemies.length}`;
+
+    const m = missions[currentMission];
+    if (m.type === "eliminate") {
+      if (enemies.length === 0) {
+        missionComplete();
+      }
+    } else if (m.type === "reach" && objectiveZone) {
+      if (player.x > objectiveZone.x &&
+          player.x < objectiveZone.x + objectiveZone.w &&
+          player.y > objectiveZone.y &&
+          player.y < objectiveZone.y + objectiveZone.h) {
+        missionComplete();
+      }
+    }
+
+    if (objectiveZone) {
+      objectiveZone.pulse += dt * 4;
+    }
+
+    // Supply crate pickup
+    supplyCrates.forEach(crate => {
+      if (crate.taken) return;
+
+      const dx = player.x - crate.x;
+      const dy = player.y - crate.y;
+      if (Math.hypot(dx, dy) < 30) {
+        crate.taken = true;
+
+        if (crate.type === "ammo") {
+          player.ammo = weapons.map(w => w.maxAmmo);
+          showCenterMessage("Ammo Refilled");
+        } else if (crate.type === "grenades") {
+          player.grenades += 2;
+          showCenterMessage("+2 Grenades");
+        } else if (crate.type === "weapon") {
+          if (unlockedWeapons < weapons.length) {
+            unlockedWeapons++;
+            showCenterMessage("New Weapon Unlocked!");
+          } else {
+            showCenterMessage("Supplies Secured");
+          }
+        }
+
+        updateHUD();
+      }
+
+      crate.pulse += dt * 4;
+    });
+  }
+
+  function missionComplete() {
+    if (!gameRunning) return;
+    gameRunning = false;
+    showCenterMessage("Mission Complete");
+    if (currentMission + 1 >= unlockedMissions && unlockedMissions < missions.length) {
+      unlockedMissions = currentMission + 2;
+      saveProgress();
+    }
+
+    // Unlock weapons based on missions completed
+    weapons.forEach((w, index) => {
+      if (unlockedMissions - 1 >= w.unlockedAt) {
+        unlockedWeapons = Math.max(unlockedWeapons, index + 1);
+      }
+    });
+
+    setTimeout(() => {
+      overlay.style.display = "flex";
+      campaignList.style.display = "block";
+      buildCampaignList();
+    }, 1500);
+  }
+
+  function drawTerrain(offsetX, offsetY) {
+    terrainPatches.forEach(p => {
+      const x = p.x + offsetX;
+      const y = p.y + offsetY;
+      const r = p.r;
+      let color;
+      if (p.type === "grass") color = "rgba(34,197,94,0.35)";
+      else if (p.type === "dirt") color = "rgba(120,72,40,0.45)";
+      else color = "rgba(234,179,8,0.35)";
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, color);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function drawProps(offsetX, offsetY) {
+    props.forEach(p => {
+      if (p.type === "tree") {
+        const x = p.x + offsetX;
+        const y = p.y + offsetY;
+        ctx.fillStyle = "#4b2e19";
+        ctx.fillRect(x - 3, y, 6, 16);
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, 18);
+        grad.addColorStop(0, "#16a34a");
+        grad.addColorStop(1, "#14532d");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, 18, 0, Math.PI * 2);
+        ctx.fill();
+        return;
+      }
+
+      const x = p.x + offsetX;
+      const y = p.y + offsetY;
+
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(x + 6, y + 6, p.w, p.h);
+
+      if (p.type === "building") {
+        const grad = ctx.createLinearGradient(x, y, x, y + p.h);
+        grad.addColorStop(0, "#4b5563");
+        grad.addColorStop(1, "#1f2937");
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, p.w, p.h);
+
+        ctx.fillStyle = "rgba(243,244,246,0.12)";
+        ctx.fillRect(x + 6, y + 6, p.w - 12, 12);
+
+        ctx.fillStyle = "rgba(15,23,42,0.9)";
+        for (let i = 0; i < 3; i++) {
+          ctx.fillRect(x + 10 + i * (p.w / 3), y + 24, 14, 10);
+        }
+      } else if (p.type === "wall") {
+        ctx.fillStyle = "#6b7280";
+        ctx.fillRect(x, y, p.w, 14);
+        ctx.fillStyle = "#4b5563";
+        ctx.fillRect(x, y + 14, p.w, 10);
+      } else if (p.type === "sandbags") {
+        ctx.fillStyle = "#a16207";
+        ctx.fillRect(x, y, p.w, 10);
+        ctx.fillRect(x + 4, y + 8, p.w - 8, 10);
+      } else if (p.type === "crates") {
+        ctx.fillStyle = "#92400e";
+        ctx.fillRect(x, y, p.w, p.h);
+        ctx.strokeStyle = "rgba(0,0,0,0.4)";
+        ctx.strokeRect(x + 4, y + 4, p.w - 8, p.h - 8);
+      }
+    });
+  }
+
+  function drawObjective(offsetX, offsetY) {
+    if (!objectiveZone) return;
+    const z = objectiveZone;
+    const x = z.x + offsetX;
+    const y = z.y + offsetY;
+
+    const pulse = (Math.sin(z.pulse) + 1) * 0.5;
+    const outer = 10 + pulse * 12;
+
+    ctx.save();
+    ctx.translate(x + z.w / 2, y + z.h / 2);
+
+    const radGrad = ctx.createRadialGradient(0, 0, z.w / 4, 0, 0, z.w / 2 + outer);
+    radGrad.addColorStop(0, "rgba(56,189,248,0.35)");
+    radGrad.addColorStop(1, "rgba(56,189,248,0)");
+    ctx.fillStyle = radGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, z.w / 2 + outer, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(56,189,248,0.9)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 6]);
+    ctx.strokeRect(-z.w / 2, -z.h / 2, z.w, z.h);
+
+    ctx.restore();
+  }
+
+  function drawGrenades(offsetX, offsetY) {
+    grenades.forEach(g => {
+      const x = g.x + offsetX;
+      const y = g.y + offsetY;
+
+      if (!g.exploded) {
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.arc(x, y, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(252,211,77,0.9)";
+        ctx.beginPath();
+        ctx.arc(x + 5, y - 5, 3, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const t = g.explosionTime;
+        const r = (t / 400) * GRENADE_RADIUS;
+        const alpha = 1 - t / 400;
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(248,250,252,${0.25 * alpha})`;
+        ctx.arc(x, y, r * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.strokeStyle = `rgba(248,113,113,${alpha})`;
+        ctx.lineWidth = 3;
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    });
+  }
+
+  function drawBullets(offsetX, offsetY) {
+    bullets.forEach(b => {
+      const x = b.x + offsetX;
+      const y = b.y + offsetY;
+
+      const alpha = 1 - b.life / 800;
+      const tx = x - b.dx * 0.8;
+      const ty = y - b.dy * 0.8;
+
+      ctx.strokeStyle = b.from === "player"
+        ? `rgba(250,204,21,${alpha})`
+        : `rgba(248,113,113,${alpha})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx - b.dx * 0.6, ty - b.dy * 0.6);
+      ctx.stroke();
+
+      ctx.fillStyle = b.from === "player"
+        ? `rgba(250,250,250,${alpha})`
+        : `rgba(248,113,113,${alpha})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function drawEnemies(offsetX, offsetY) {
+    enemies.forEach(e => {
+      const x = e.x + offsetX;
+      const y = e.y + offsetY;
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      ctx.fillStyle = "rgba(0,0,0,0.6)";
+      ctx.beginPath();
+      ctx.ellipse(4, 8, 14, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const baseColor = e.hitFlash > 0 ? "#f97316" : "#4b5563";
+      const grad = ctx.createLinearGradient(0, -18, 0, 18);
+      grad.addColorStop(0, baseColor);
+      grad.addColorStop(1, "#111827");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(15,23,42,0.9)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-6, -18);
+      ctx.lineTo(-2, 10);
+      ctx.moveTo(6, -18);
+      ctx.lineTo(2, 10);
+      ctx.stroke();
+
+      ctx.fillStyle = "#020617";
+      ctx.beginPath();
+      ctx.arc(0, -12, 11, Math.PI, 0);
+      ctx.fill();
+      ctx.fillRect(-11, -12, 22, 4);
+
+      ctx.fillStyle = "#e5e7eb";
+      ctx.fillRect(-2, 0, 18, 4);
+
+      ctx.restore();
+    });
+  }
+
+  function drawPlayer(camX, camY) {
+    ctx.save();
+    ctx.translate(camX, camY);
+    ctx.rotate(player.angle);
+
+    const bob = Math.sin(player.bobPhase) * 2;
+    const recoil = -player.recoilOffset;
+
+    ctx.fillStyle = "rgba(0,0,0,0.7)";
+    ctx.beginPath();
+    ctx.ellipse(4, 10, 16, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const grad = ctx.createLinearGradient(0, -18 + bob, 0, 18 + bob);
+    grad.addColorStop(0, "#4b5d3a");
+    grad.addColorStop(1, "#1f2933");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(0, bob, 14, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#e5e7eb";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-6, -18 + bob);
+    ctx.lineTo(-2, 10 + bob);
+    ctx.moveTo(6, -18 + bob);
+    ctx.lineTo(2, 10 + bob);
+    ctx.stroke();
+
+    ctx.fillStyle = "#111827";
+    ctx.beginPath();
+    ctx.arc(0, -12 + bob, 11, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(-11, -12 + bob, 22, 4);
+
+    ctx.save();
+    ctx.translate(0, bob);
+    ctx.fillStyle = "#92400e";
+    ctx.fillRect(0 + recoil, -3, 20, 4);
+    ctx.fillStyle = "#e5e7eb";
+    ctx.fillRect(12 + recoil, -2, 10, 2);
+    ctx.restore();
+
+    if (player.muzzleFlashTimer > 0) {
+      const alpha = player.muzzleFlashTimer / 80;
+      ctx.fillStyle = `rgba(250,250,250,${alpha})`;
+      ctx.beginPath();
+      ctx.moveTo(26 + recoil, 0);
+      ctx.lineTo(34 + recoil, -4);
+      ctx.lineTo(34 + recoil, 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function drawSupplyCrates(offsetX, offsetY) {
+    supplyCrates.forEach(crate => {
+      if (crate.taken) return;
+
+      const x = crate.x + offsetX;
+      const y = crate.y + offsetY;
+      const glow = (Math.sin(crate.pulse) + 1) * 0.5;
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.beginPath();
+      ctx.ellipse(4, 10, 14, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#8b5a2b";
+      ctx.fillRect(-12, -12, 24, 24);
+
+      ctx.strokeStyle = `rgba(255,255,150,${0.4 + glow * 0.4})`;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-12, -12, 24, 24);
+
+      ctx.fillStyle = "#fff";
+      ctx.font = "12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      if (crate.type === "ammo") ctx.fillText("A", 0, 0);
+      if (crate.type === "grenades") ctx.fillText("G", 0, 0);
+      if (crate.type === "weapon") ctx.fillText("W", 0, 0);
+
+      ctx.restore();
+    });
+  }
+
+  function drawMinimap() {
+    mmCtx.clearRect(0, 0, minimap.width, minimap.height);
+    mmCtx.fillStyle = "#020617";
+    mmCtx.fillRect(0, 0, minimap.width, minimap.height);
+
+    const scale = minimap.width / WORLD_SIZE;
+
+    if (objectiveZone) {
+      mmCtx.fillStyle = "rgba(56,189,248,0.4)";
+      mmCtx.fillRect(
+        objectiveZone.x * scale,
+        objectiveZone.y * scale,
+        objectiveZone.w * scale,
+        objectiveZone.h * scale
+      );
+    }
+
+    mmCtx.fillStyle = "#14532d";
+    terrainPatches.forEach(p => {
+      if (p.type === "grass") {
+        mmCtx.beginPath();
+        mmCtx.arc(p.x * scale, p.y * scale, p.r * scale * 0.4, 0, Math.PI * 2);
+        mmCtx.fill();
+      }
+    });
+
+    mmCtx.fillStyle = "#4b5563";
+    props.forEach(p => {
+      if (p.type !== "tree") {
+        mmCtx.fillRect(p.x * scale, p.y * scale, Math.max(2, p.w * scale), Math.max(2, p.h * scale));
+      }
+    });
+
+    mmCtx.fillStyle = "#16a34a";
+    props.forEach(p => {
+      if (p.type === "tree") {
+        mmCtx.beginPath();
+        mmCtx.arc(p.x * scale, p.y * scale, 3, 0, Math.PI * 2);
+        mmCtx.fill();
+      }
+    });
+
+    mmCtx.fillStyle = "#ef4444";
+    enemies.forEach(e => {
+      mmCtx.beginPath();
+      mmCtx.arc(e.x * scale, e.y * scale, 3, 0, Math.PI * 2);
+      mmCtx.fill();
+    });
+
+    mmCtx.fillStyle = "#22c55e";
+    mmCtx.beginPath();
+    mmCtx.arc(player.x * scale, player.y * scale, 3, 0, Math.PI * 2);
+    mmCtx.fill();
+  }
+
+  function draw() {
+    const m = missions[currentMission];
+    ctx.fillStyle = m ? m.color : "#020617";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const camX = canvas.width / 2;
+    const camY = canvas.height / 2;
+    const offsetX = camX - player.x;
+    const offsetY = camY - player.y;
+
+    drawTerrain(offsetX, offsetY);
+    drawProps(offsetX, offsetY);
+    drawObjective(offsetX, offsetY);
+    drawSupplyCrates(offsetX, offsetY);
+    drawGrenades(offsetX, offsetY);
+    drawBullets(offsetX, offsetY);
+    drawEnemies(offsetX, offsetY);
+    drawPlayer(camX, camY);
+    drawMinimap();
+  }
+
+  function loop() {
+    const now = performance.now();
+    const dt = (now - lastTime) / 1000;
+    lastTime = now;
+
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener("keydown", e => {
+    if (e.code.startsWith("Digit")) {
+      const num = parseInt(e.code.replace("Digit", "")) - 1;
+      if (!isNaN(num) && num >= 0 && num < weapons.length && num < unlockedWeapons) {
+        currentWeaponIndex = num;
+      }
+    }
+    updateHUD();
+  });
+
+  loadProgress();
+  buildCampaignList();
+  loop();
+})();
+</script>
+
+</body>
+</html>
